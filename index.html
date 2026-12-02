@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UniNet Simulator · Modelo Conceptual de Red</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Barra superior minimalista -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">UNt</div>
+      <div>
+        <h1>UniNet Simulator</h1>
+        <p>Simulación de red universitaria</p>
+      </div>
+    </div>
+
+    <div class="sim-toolbar">
+      <span class="clock-pill mono" id="clockDisplay">t = 0s / 300s</span>
+      <button class="btn btn-primary" id="btnPlayPause">▶ Iniciar</button>
+      <button class="btn" id="btnStep" title="Avanzar 1 segundo simulado">+1s</button>
+      <button class="btn" id="btnReset">↺ Reiniciar</button>
+      <select class="clean-select" id="speedSelect" title="Velocidad de simulación">
+        <option value="1">1x</option>
+        <option value="2" selected>2x</option>
+        <option value="5">5x</option>
+        <option value="10">10x</option>
+        <option value="25">25x</option>
+      </select>
+      <button class="btn btn-ghost" id="btnOpenModel">📊 Experimentación y Modelo</button>
+    </div>
+  </header>
+
+  <main class="page-container">
+    <!-- SECCIÓN SUPERIOR: IZQUIERDA (PARÁMETROS) | DERECHA (RESULTADOS + SALÓN) -->
+    <section class="upper-stage">
+      <!-- PARTE IZQUIERDA: CONFIGURACIÓN DE PARÁMETROS -->
+      <aside class="card params-panel" aria-label="Configuración de parámetros">
+        <div class="panel-heading">
+          <div>
+            <span class="section-eyebrow">Configuración</span>
+            <h2>Parámetros del Sistema</h2>
+          </div>
+        </div>
+
+        <div class="param-block">
+          <!-- Capacidad B: 1 - 1000 Mbps -->
+          <div class="param-item">
+            <div class="param-row">
+              <label for="inputBandwidth">Capacidad Internet (B)</label>
+              <div class="num-input-wrap">
+                <input type="number" id="numBandwidth" min="1" max="1000" step="1" value="100" />
+                <span>Mbps</span>
+              </div>
+            </div>
+            <input type="range" id="inputBandwidth" min="1" max="1000" step="1" value="100" />
+            <div class="chip-row">
+              <button class="chip bw-chip" data-bw="100">100M</button>
+              <button class="chip bw-chip" data-bw="200">200M</button>
+              <button class="chip bw-chip active" data-bw="300">300M</button>
+              <button class="chip bw-chip" data-bw="500">500M</button>
+              <button class="chip bw-chip" data-bw="1000">1G</button>
+            </div>
+          </div>
+
+          <!-- Dispositivos N: 1 - 500 -->
+          <div class="param-item">
+            <div class="param-row">
+              <label for="inputUsers">Dispositivos (N)</label>
+              <div class="num-input-wrap">
+                <input type="number" id="numUsers" min="1" max="500" step="1" value="20" />
+                <span>disp.</span>
+              </div>
+            </div>
+            <input type="range" id="inputUsers" min="1" max="500" step="1" value="20" />
+          </div>
+
+          <!-- Duración T: 10 - 3600 s -->
+          <div class="param-item">
+            <div class="param-row">
+              <label for="inputDuration">Duración (T)</label>
+              <div class="num-input-wrap">
+                <input type="number" id="numDuration" min="10" max="3600" step="10" value="300" />
+                <span>seg</span>
+              </div>
+            </div>
+            <input type="range" id="inputDuration" min="10" max="3600" step="10" value="300" />
+          </div>
+
+          <!-- Factor de Demanda Experimental: 0.5x - 3.0x -->
+          <div class="param-item">
+            <div class="param-row">
+              <label for="inputDemandScale">Escala de consumo (Dᵢ)</label>
+              <div class="num-input-wrap">
+                <input type="number" id="numDemandScale" min="0.5" max="3" step="0.1" value="1.0" />
+                <span>×</span>
+              </div>
+            </div>
+            <input type="range" id="inputDemandScale" min="0.5" max="3" step="0.1" value="1.0" />
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Tráfico Dinámico λ y Asignación -->
+        <div class="param-block">
+          <div class="toggle-line">
+            <span>Llegadas y salidas dinámicas (λ)</span>
+            <input type="checkbox" id="inputDynamic" checked />
+          </div>
+
+          <div class="param-item" id="lambdaGroup">
+            <div class="param-row">
+              <label for="inputLambda">Frecuencia de llegada (λ)</label>
+              <div class="num-input-wrap">
+                <input type="number" id="numLambda" min="0" max="10" step="0.05" value="0.35" />
+                <span>u/s</span>
+              </div>
+            </div>
+            <input type="range" id="inputLambda" min="0" max="10" step="0.05" value="0.35" />
+          </div>
+
+          <div class="param-item">
+            <div class="param-row">
+              <label for="inputPolicy">Política de asignación</label>
+            </div>
+            <select class="clean-select" id="inputPolicy" style="width: 100%;">
+              <option value="fair" selected>Equitativo (Fair Sharing · Base)</option>
+              <option value="priority_videoconf">Prioridad Videoconferencias</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Probabilidades P_i -->
+        <details class="minimal-accordion" open>
+          <summary>Probabilidad por Actividad (Pᵢ)</summary>
+          <div class="param-block" style="margin-top: 10px;">
+            <div class="chip-row" id="probPresets">
+              <button class="chip active" data-prob="inicial">Base</button>
+              <button class="chip" data-prob="academico">Académico</button>
+              <button class="chip" data-prob="descanso">Descanso</button>
+              <button class="chip" data-prob="saturacion">Saturación</button>
+            </div>
+
+            <div class="param-item">
+              <div class="param-row">
+                <label><span class="dot" style="background: var(--act-web);"></span> Navegación web</label>
+                <strong class="mono" id="valProbWeb">40%</strong>
+              </div>
+              <input type="range" id="probWeb" min="0" max="100" value="40" />
+            </div>
+
+            <div class="param-item">
+              <div class="param-row">
+                <label><span class="dot" style="background: var(--act-streaming);"></span> Streaming y video</label>
+                <strong class="mono" id="valProbStreaming">25%</strong>
+              </div>
+              <input type="range" id="probStreaming" min="0" max="100" value="25" />
+            </div>
+
+            <div class="param-item">
+              <div class="param-row">
+                <label><span class="dot" style="background: var(--act-videoconf);"></span> Videoconferencia</label>
+                <strong class="mono" id="valProbVideoconf">20%</strong>
+              </div>
+              <input type="range" id="probVideoconf" min="0" max="100" value="20" />
+            </div>
+
+            <div class="param-item">
+              <div class="param-row">
+                <label><span class="dot" style="background: var(--act-download);"></span> Descarga de archivos</label>
+                <strong class="mono" id="valProbDownload">15%</strong>
+              </div>
+              <input type="range" id="probDownload" min="0" max="100" value="15" />
+            </div>
+          </div>
+        </details>
+
+        <!-- Escenarios de prueba del documento -->
+        <details class="minimal-accordion">
+          <summary>Escenarios de Prueba (Págs. 4 y 7)</summary>
+          <div class="chip-row" id="scenarioPresets" style="margin-top: 10px;">
+            <button class="chip" data-scenario="bajo">Bajo (10 / 100M)</button>
+            <button class="chip" data-scenario="moderado">Moderado (30 / 100M)</button>
+            <button class="chip" data-scenario="alto">Alto (60 / 100M)</button>
+            <button class="chip" data-scenario="saturacion">Saturación (100 / 100M)</button>
+            <button class="chip" data-scenario="critico">Crítico (150 / 50M)</button>
+            <button class="chip" data-scenario="ejemplo_p4">Ej. Pág. 4 (5×8M / 20M)</button>
+          </div>
+        </details>
+      </aside>
+
+      <!-- PARTE DERECHA: RESULTADOS INMEDIATOS + SALÓN / LABORATORIO -->
+      <div class="right-stage">
+        <!-- 4 Tarjetas limpias de resultados obtenidos -->
+        <div class="results-strip" aria-label="Resultados en tiempo real">
+          <div class="result-card">
+            <span class="label">Demanda Total (D_total)</span>
+            <span class="value mono" id="kpiDemand">0.0 Mbps</span>
+            <span class="sub" id="kpiDevicesLine">20 dispositivos · B = 100 Mbps</span>
+          </div>
+
+          <div class="result-card">
+            <span class="label">Consumo Real / Libre</span>
+            <span class="value mono" id="kpiConsumed">0.0 Mbps</span>
+            <span class="sub" id="kpiAvailable">Disponible: 100.0 Mbps</span>
+          </div>
+
+          <div class="result-card">
+            <span class="label">Utilización (U)</span>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span class="value mono" id="kpiUtil">0.0%</span>
+              <span class="pill-status pill-normal" id="kpiStateBadge">Normal</span>
+            </div>
+            <span class="sub" id="kpiSaturation">Exceso saturación: 0.0%</span>
+          </div>
+
+          <div class="result-card">
+            <span class="label">Impacto en la Red</span>
+            <span class="value mono" id="kpiLatency">16 ms</span>
+            <span class="sub" id="kpiImpactSub">0 afectados · 0.0% pérdida</span>
+          </div>
+        </div>
+
+        <!-- Salón / Laboratorio visual -->
+        <div class="card lab-card">
+          <div class="lab-card-header">
+            <div>
+              <span class="section-eyebrow">Visualización Espacial</span>
+              <h2>Salón / Laboratorio de Cómputo</h2>
+            </div>
+
+            <div class="lab-actions">
+              <label><input type="checkbox" id="toggleLinks" checked /> Enlaces</label>
+              <label><input type="checkbox" id="toggleLabels" checked /> Mbps</label>
+              <button class="btn btn-sm" id="btnAdd10">+10</button>
+              <button class="btn btn-sm" id="btnRemove10">-10</button>
+            </div>
+          </div>
+
+          <div class="lab-canvas-frame">
+            <canvas id="labCanvas" width="1040" height="560"></canvas>
+          </div>
+
+          <!-- Leyenda minimalista de colores -->
+          <div class="lab-legend-bar">
+            <div class="legend-pills">
+              <span class="legend-pill"><span class="dot" style="background: var(--act-web);"></span> Navegación <strong id="cntWeb">0</strong></span>
+              <span class="legend-pill"><span class="dot" style="background: var(--act-streaming);"></span> Streaming <strong id="cntStreaming">0</strong></span>
+              <span class="legend-pill"><span class="dot" style="background: var(--act-videoconf);"></span> Videoconf. <strong id="cntVideoconf">0</strong></span>
+              <span class="legend-pill"><span class="dot" style="background: var(--act-download);"></span> Descargas <strong id="cntDownload">0</strong></span>
+              <span class="legend-pill"><span class="dot" style="background: var(--crit);"></span> Degradados <strong id="cntAffected">0</strong></span>
+            </div>
+            <span style="font-size: 11.5px; color: var(--ink-soft);">Haz clic en un dispositivo para inspeccionarlo</span>
+          </div>
+
+          <!-- Inspector contextual (solo aparece al seleccionar un dispositivo) -->
+          <div class="inline-inspector" id="inlineInspector">
+            <div class="inspector-metrics">
+              <div class="inspector-stat">
+                <span>Dispositivo</span>
+                <strong class="mono" id="insCode">-</strong>
+              </div>
+              <div class="inspector-stat">
+                <span>Usuario / Tipo</span>
+                <strong id="insRoleType">-</strong>
+              </div>
+              <div class="inspector-stat">
+                <span>Solicitado (Dᵢ)</span>
+                <strong class="mono" id="insDemand">-</strong>
+              </div>
+              <div class="inspector-stat">
+                <span>Asignado</span>
+                <strong class="mono" id="insAssigned">-</strong>
+              </div>
+              <div class="inspector-stat">
+                <span>Estado</span>
+                <strong id="insStatus">-</strong>
+              </div>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <select class="clean-select" id="insChangeActivity" style="font-size: 12px; padding: 5px 8px;">
+                <option value="web">Navegación web</option>
+                <option value="streaming">Streaming y video</option>
+                <option value="videoconf">Videoconferencia</option>
+                <option value="download">Descarga de archivos</option>
+              </select>
+              <button class="btn btn-sm" id="insDisconnect" style="color: var(--crit);">Desconectar</button>
+              <button class="btn btn-sm btn-ghost" id="insClose">✕</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PARTE BAJA: DASHBOARD TÉCNICO EN TIEMPO REAL -->
+    <section class="dashboard-section" aria-label="Dashboard técnico en tiempo real">
+      <div class="dashboard-header">
+        <div>
+          <span class="section-eyebrow">Telemetría y Análisis</span>
+          <h2>Dashboard</h2>
+        </div>
+        <p>Actualización continua cada segundo simulado · Pasa el cursor sobre las gráficas para ver valores exactos</p>
+      </div>
+
+      <div class="charts-grid">
+        <div class="card chart-card">
+          <div class="chart-title">
+            <h3>Demanda Total vs. Consumo Real y Capacidad</h3>
+            <span>Mbps en el tiempo</span>
+          </div>
+          <canvas class="chart-canvas" id="demandChart" width="640" height="265"></canvas>
+        </div>
+
+        <div class="card chart-card">
+          <div class="chart-title">
+            <h3>Utilización (U%), Pérdida y Latencia</h3>
+            <span>Saturación y tiempo de respuesta</span>
+          </div>
+          <canvas class="chart-canvas" id="latencyChart" width="640" height="265"></canvas>
+        </div>
+
+        <div class="card chart-card">
+          <div class="chart-title">
+            <h3>Solicitado vs. Asignado por Dispositivo</h3>
+            <span>Sistema de asignación</span>
+          </div>
+          <canvas class="chart-canvas" id="fairShareChart" width="640" height="265"></canvas>
+        </div>
+
+        <div class="card chart-card">
+          <div class="chart-title">
+            <h3>Consumo por Tipo de Actividad</h3>
+            <span>Demanda vs. asignación efectiva</span>
+          </div>
+          <canvas class="chart-canvas" id="activityChart" width="640" height="265"></canvas>
+        </div>
+      </div>
+
+      <!-- Detalle tabulado y eventos en sección secundaria limpia -->
+      <details class="minimal-accordion" style="border-top: none; padding-top: 4px;">
+        <summary style="padding: 8px 0;">Ver tabla de dispositivos activos y bitácora de eventos</summary>
+        <div class="details-grid" style="margin-top: 12px;">
+          <div class="card chart-card">
+            <div class="chart-title">
+              <h3>Dispositivos Activos</h3>
+              <span id="tableCountBadge">0 dispositivos</span>
+            </div>
+            <div class="table-scroll">
+              <table class="clean-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Equipo</th>
+                    <th>Actividad</th>
+                    <th>Dᵢ (Solic.)</th>
+                    <th>Asignado</th>
+                    <th>Estado</th>
+                  </tr>
+                </thead>
+                <tbody id="devicesTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card chart-card">
+            <div class="chart-title">
+              <h3>Eventos Discretos</h3>
+              <span>Historial reciente</span>
+            </div>
+            <div class="event-feed" id="eventsFeed"></div>
+          </div>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <!-- Modal: Experimentación (Réplicas), Toma de Decisiones y Registro Técnico -->
+  <div class="modal-backdrop" id="modelModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div>
+          <span class="section-eyebrow">Revisión Final</span>
+          <h2 style="font-size: 18px;">Experimentación, Toma de Decisiones y Registro Técnico</h2>
+        </div>
+        <button class="btn btn-sm" id="btnCloseModel">Cerrar ✕</button>
+      </div>
+
+      <div class="modal-tabs" role="tablist">
+        <button class="modal-tab active" data-modal-tab="exp">Diseño y Réplicas</button>
+        <button class="modal-tab" data-modal-tab="decisions">Toma de Decisiones</button>
+        <button class="modal-tab" data-modal-tab="tech">Registro Técnico y Supuestos</button>
+      </div>
+
+      <!-- PESTAÑA 1: DISEÑO DE ESCENARIOS Y RÉPLICAS ESTADÍSTICAS -->
+      <div class="modal-pane active" id="modal-pane-exp">
+        <div class="exp-controls">
+          <div class="exp-inputs">
+            <label>
+              Réplicas (R):
+              <select class="clean-select" id="expReplicasSelect">
+                <option value="5">5 réplicas</option>
+                <option value="10">10 réplicas</option>
+                <option value="15" selected>15 réplicas</option>
+                <option value="30">30 réplicas</option>
+              </select>
+            </label>
+            <label>
+              Duración/réplica (T):
+              <select class="clean-select" id="expDurationSelect">
+                <option value="60">60 s</option>
+                <option value="120" selected>120 s</option>
+                <option value="300">300 s</option>
+              </select>
+            </label>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button class="btn btn-sm" id="btnAddCustomScenario">+ Proponer Escenario Actual</button>
+            <button class="btn btn-sm" id="btnExportCsv">⬇ Exportar CSV</button>
+            <button class="btn btn-sm btn-primary" id="btnRecalcBenchmarks">▶ Ejecutar Réplicas</button>
+          </div>
+        </div>
+
+        <p style="font-size: 12.5px; color: var(--ink-muted);" id="expSummaryNote">
+          Ejecuta réplicas temporales completas (con llegadas/salidas dinámicas λ) sobre los escenarios base y los escenarios propuestos para obtener media, desviación estándar (DE), porcentaje de tiempo en congestión, latencia y pérdida.
+        </p>
+
+        <div style="overflow-x: auto;">
+          <table class="clean-table">
+            <thead>
+              <tr>
+                <th>Escenario</th>
+                <th>Tipo</th>
+                <th>Config. (N / B)</th>
+                <th>Demanda (Media ± DE)</th>
+                <th>Utilización (U ± DE)</th>
+                <th>% Tiempo Cong.</th>
+                <th>Afectados</th>
+                <th>Latencia / Pérdida</th>
+                <th>Estado</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="benchmarkTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PESTAÑA 2: TOMA DE DECISIONES Y RECOMENDACIONES PRÁCTICAS -->
+      <div class="modal-pane" id="modal-pane-decisions">
+        <p style="font-size: 12.5px; color: var(--ink-muted);">
+          Análisis automático generado a partir de los resultados estadísticos de las réplicas ejecutadas para formular recomendaciones prácticas de operación y dimensionamiento:
+        </p>
+        <div class="rec-grid" id="recommendationsGrid"></div>
+      </div>
+
+      <!-- PESTAÑA 3: REGISTRO TÉCNICO Y SUPUESTOS DEL MODELO -->
+      <div class="modal-pane" id="modal-pane-tech">
+        <div>
+          <h3 style="font-size: 14px; margin-bottom: 8px;">Supuestos del Modelo</h3>
+          <ul class="assumptions-list" id="assumptionsList"></ul>
+        </div>
+
+        <div>
+          <h3 style="font-size: 14px; margin-bottom: 10px;">Flujo del Modelo Conceptual</h3>
+          <div class="flow-grid">
+            <div class="flow-box"><strong>1–2. Inicio y Capacidad</strong>Configurar ancho de banda B y duración T.</div>
+            <div class="flow-box"><strong>3–4. Usuarios y Actividad</strong>Crear dispositivos y asignar Aᵢ según Pᵢ.</div>
+            <div class="flow-box"><strong>5–6. Demanda Total</strong>D_total = Σ Dᵢ (para i = 1 … N).</div>
+            <div class="flow-box"><strong>7–8. Fair Sharing</strong>Si D_total &gt; B, repartir equitativamente.</div>
+            <div class="flow-box"><strong>9–10. Ciclo Discreto</strong>Actualizar salón y dashboard cada Δt = 1s.</div>
+          </div>
+        </div>
+
+        <div>
+          <h3 style="font-size: 14px; margin-bottom: 6px;">Tabla de Referencia de Consumo</h3>
+          <p style="font-size: 12px; color: var(--ink-muted);">
+            Navegación web: 0.5 / 1 / 2 Mbps · Streaming y video: 2 / 5 / 8 Mbps (YouTube/Netflix 360p–4K) · Videoconferencia: 1 / 2.5 / 4 Mbps · Descarga de archivos: 5 / 10 / 20 Mbps.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="lab-tooltip" id="labTooltip"></div>
+
+  <script src="simulation.js"></script>
+  <script src="labView.js"></script>
+  <script src="chartsView.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
